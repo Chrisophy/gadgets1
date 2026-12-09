@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Wichtel-Rettung
 # IT('s) Possible
-# 2026.12.09
+# 2026.12.10
 
 EXT_ID = 'wichtel'
 EXT_NAME = 'Wichtel-Rettung'
@@ -343,7 +343,8 @@ function showOv(title,msg,items,extra,focusIdx){mode=mode==='play'||mode==='paus
  ov.style.display='flex';zone='menu';mbs=[...ov.querySelectorAll('.mb')];focusMb(focusIdx||0)}
 function ui(){if(AC&&AC.state==='suspended')try{AC.resume()}catch(e){}}
 function stars(n){const s=prog[n]||0;return '★'.repeat(s)+'☆'.repeat(3-s)}
-function nextSp(){return speed===1?2:speed===2?3:speed===3?.5:1}
+const SPD=[1,.3,.5,2,3];
+function nextSp(){return SPD[(SPD.indexOf(speed)+1)%SPD.length]}
 function unlocked(n){return allOn||n===0||(prog[n-1]||0)>0||(n>1&&(prog[n-2]||0)>0)}
 function mainMenu(){mode='main';L=null;bar.innerHTML='';btns=[];$('#ht').textContent='Wichtel-Rettung';$('#hs').textContent='';const g=el('div','grid');let first=0,fi=0;
  for(let i=0;i<LV.length;i++){if(unlocked(i)){const b=el('button','mb');b.innerHTML=(i+1)+'<small>'+stars(i)+'</small>';b.onclick=()=>{ui();loadLevel(i)};g.append(b);if((prog[i]||0)===0&&!first){first=1;fi=g.children.length-1}}else{const d=el('div','lock');d.textContent='🔒 '+(i+1);g.append(d)}}
@@ -372,10 +373,10 @@ const bar=$('#bar');
 function mkBar(){bar.innerHTML='';btns=[];
  for(const s of ORDER){if(!L.sk[s])continue;const b=el('button');b.dataset.s=s;b.innerHTML='<i>'+SKN[s][0]+'</i><b>'+SKN[s][1]+'</b><u></u>';b.onclick=()=>{ui();sel=s;zone='field';updBar()};bar.append(b);btns.push({b,f:()=>{sel=s;zone='field';updBar()}})}
  const sp=el('span','sep');bar.append(sp);
- const ctl=[['⏸','Pause',()=>{if(!over)pauseMenu()}],['⏩','Tempo',()=>{speed=nextSp();updBar();say('Tempo ×'+speed)}],['🏁','Ende',()=>{if(!over&&L){if(saved>=L.need)endLv(true);else say('Noch nicht genug gerettet: Ziel '+L.need)}}],['🔄','Neu',()=>loadLevel(lv)],['☰','Menü',mainMenu]];
- for(const c of ctl){const b=el('button');b.innerHTML='<i>'+c[0]+'</i><b>'+c[1]+'</b>';b.onclick=()=>{ui();c[2]()};bar.append(b);btns.push({b,f:c[2],ctl:1})}
+ const ctl=[['⏸','Pause',()=>{if(!over)pauseMenu()}],['⏩','Tempo',()=>{speed=nextSp();updBar();say('Tempo ×'+speed+(speed<1?' (langsam)':''))}],['🏁','Ende',()=>{if(!over&&L){if(saved>=L.need)endLv(true);else say('Noch nicht genug gerettet: Ziel '+L.need)}}],['🔄','Neu',()=>loadLevel(lv)],['☰','Menü',mainMenu]];
+ for(const c of ctl){const b=el('button');if(c[1]==='Tempo')b.id='tempoB';b.innerHTML='<i>'+c[0]+'</i><b>'+c[1]+'</b>';b.onclick=()=>{ui();c[2]()};bar.append(b);btns.push({b,f:c[2],ctl:1})}
  barIdx=Math.max(0,btns.findIndex(x=>x.b.dataset.s===sel));updBar();fit()}
-function updBar(){for(const x of btns){const s=x.b.dataset.s;if(s){x.b.classList.toggle('sel',s===sel);x.b.classList.toggle('off',!(cnt[s]>0));x.b.querySelector('u').textContent=cnt[s]||0}x.b.classList.remove('f')}
+function updBar(){const tb=$('#tempoB');if(tb)tb.querySelector('b').textContent='Tempo ×'+speed;for(const x of btns){const s=x.b.dataset.s;if(s){x.b.classList.toggle('sel',s===sel);x.b.classList.toggle('off',!(cnt[s]>0));x.b.querySelector('u').textContent=cnt[s]||0}x.b.classList.remove('f')}
  if(zone==='bar'&&btns[barIdx])btns[barIdx].b.classList.add('f')}
 function pick(px_,py_,r,s){let best=null,bs=1e9;for(const w of ws){if(w.st==='dead'||w.st==='gone'||w.st==='exit')continue;const dx=w.x-px_,dy=(w.y-5)-py_,d=dx*dx+dy*dy;if(d>r*r)continue;const sc=d+((canApply(w,s)&&(w.st==='block'||cnt[s]>0))?0:1000);if(sc<bs){bs=sc;best=w}}return best}
 function applyAt(x,y,r){if(!L||over||zone==='menu')return;if(TOOLS[sel]){useTool(sel,x,y);return}const w=pick(x,y,r,sel);if(w&&doApply(w,sel)){SFX.ok();return}SFX.no()}
@@ -407,7 +408,7 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;const k=
   else if(/^[0-9]$/.test(k)){const av=ORDER.filter(s=>L&&L.sk[s]),ix=k==='0'?9:+k-1;if(av[ix]){sel=av[ix];updBar()}}
   else if(k==='PageDown'||k==='ChannelDown'||k==='MediaTrackNext'||k===']'){cycle(1)}
   else if(k==='PageUp'||k==='ChannelUp'||k==='MediaTrackPrevious'||k==='['){cycle(-1)}
-  else if(k==='f'||k==='MediaFastForward'){speed=nextSp();say('Tempo ×'+speed)}
+  else if(k==='f'||k==='MediaFastForward'){speed=nextSp();updBar();say('Tempo ×'+speed+(speed<1?' (langsam)':''))}
   else if(k==='r'){if(L)loadLevel(lv)}
   else used=false}
  if(used){e.preventDefault();e.stopPropagation()}},true);
