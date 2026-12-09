@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Wichtel-Rettung
 # IT('s) Possible
-# 2026.11.20
+# 2026.12.09
 
 EXT_ID = 'wichtel'
 EXT_NAME = 'Wichtel-Rettung'
@@ -237,6 +237,24 @@ function doApply(w,s){if(!w||w.st==='dead'||w.st==='gone'||w.st==='exit')return 
 function spawn(){ws.push({id:spawned,hat:spawned%5,x:L.E[0],y:L.E[1],dir:1,st:'fall',fd:0,climber:false,floater:false,floating:false,t:0,nw:0,n:0});spawned++}
 function lose(w){w.st='dead';lost++;chat(w,WL,.5);for(let i=0;i<7;i++)ptc.push({x:w.x,y:Math.min(H-3,w.y-4),vx:(Math.random()-.5)*1.6,vy:-Math.random()*1.4-.4,l:16,c:i%2?'#ffe27a':'#fff'});SFX.lose()}
 function slope(w){if(sol(w.x,w.y+1))return true;for(let j=1;j<=3;j++)if(sol(w.x,w.y+1+j)){w.y+=j;return true}return false}
+function flySim(fx,fy,vx,vy){
+ for(let i=0;i<300;i++){
+  vy=Math.min(5,vy+.13);let nx=fx+vx;if(!colFree(Math.round(nx),Math.round(fy))){vx=-vx*.5;nx=fx}
+  fx=nx;const xi=Math.round(nx);let ny=fy+vy;
+  if(vy<0){if(sol(xi,Math.round(ny)-8)){vy=0;ny=fy}}
+  else{const y0=Math.round(fy),y1=Math.round(ny);for(let yy=y0+1;yy<=y1+1;yy++){if(sol(xi,yy))return{x:xi,y:yy-1,vx:vx}}}
+  fy=ny;if(fy>=H+8)return null}
+ return null}
+function planJump(w){
+ const d=w.dir,fx=w.x,fy=w.y-1;let best=null,bs=-1e9;
+ for(const vy of [-3.8,-4.2,-4.6])for(const sp of [1.5,1,2,.5,2.5]){
+  const r=flySim(fx,fy,d*sp,vy);if(!r)continue;
+  if(r.y>=H-4||!sol(r.x-4,r.y+1)||!sol(r.x+4,r.y+1))continue;
+  const fw=(r.x-fx)*d;if(fw<10||r.vx*d<=.3)continue;
+  if(r.y>fy+40)continue;
+  const sc=fw-(sp===1.5&&vy===-3.8?0:3);
+  if(sc>bs){bs=sc;best=[d*sp,vy]}}
+ return best||[d*1.5,-3.8]}
 function goFall(w){w.st='fall';w.fd=0;w.floating=false}
 function walkStep(w){const nx=w.x+w.dir;
  for(const b of ws){if((b.st==='build'||b.st==='bash'||b.st==='mine')&&b.dir===w.dir&&(b.x-w.x)*w.dir>0&&Math.abs(b.x-nx)<=3&&Math.abs(b.y-w.y)<=8)return}
@@ -249,7 +267,7 @@ function act(w){
  if((w.st==='walk'||w.st==='fall'||w.st==='fly')&&Math.abs(w.x-L.X[0])<=3&&Math.abs(w.y-L.X[1])<=4){w.st='exit';w.t=0;return}
  if(w.st==='walk'||w.st==='fall'){
   if(L.P&&(w.pc||0)<=tick)for(const p of L.P){if(Math.abs(w.x-p[0])<=2&&Math.abs(w.y-p[1])<=5){w.x=p[2];w.y=p[3];w.pc=tick+20;w.fd=0;pburst(p[0],p[1]);pburst(p[2],p[3]);SFX.port();chat(w,WP,.5);if(!sol(w.x,w.y+1))goFall(w);return}}
-  for(const t of tramps){if(t.cd<=tick&&Math.abs(w.x-t.x)<=5&&w.y>=t.y-3&&w.y<=t.y+1){t.cd=tick+14;w.st='fly';w.fx=w.x;w.fy=w.y-1;w.vx=w.dir*1.5;w.vy=-3.8;w.fd=0;w.floating=false;SFX.boing();chat(w,WJ,.7);return}}}
+  for(const t of tramps){if(t.cd<=tick&&Math.abs(w.x-t.x)<=6&&w.y>=t.y-4&&w.y<=t.y+2){t.cd=tick+10;const j=planJump(w);w.st='fly';w.fx=w.x;w.fy=w.y-1;w.vx=j[0];w.vy=j[1];w.fd=0;w.floating=false;SFX.boing();chat(w,WJ,.7);return}}}
  w.t++;const d=w.dir;
  switch(w.st){
  case 'fall':{const sp=w.floating?1:2;for(let i=0;i<sp;i++){

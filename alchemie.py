@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Alchemie-Duell
 # IT('s) Possible 
-# 2026.12.09
+# 2026.12.10
 import random
 import threading
 import time
@@ -575,11 +575,13 @@ html,body{height:100%;background:var(--bg);color:#fff;font:clamp(14px,2.3vmin,26
 #haupt h3{font-size:.9em;color:var(--mut);margin-bottom:.2em}
 #links,#rechts{background:var(--panel);border-radius:.9em;padding:.4em .6em;min-height:0;overflow:auto}
 #markt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em}
-.mz{background:var(--card);border-radius:.8em;border:.18em solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.4em 0;cursor:pointer;min-height:3.6em}
+.mz{position:relative;background:var(--card);border-radius:.8em;border:.18em solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.4em 0;cursor:pointer;min-height:3.6em}
 .mz i{font-style:normal;font-size:1.9em;line-height:1}
 .mz small{font-size:.7em;color:var(--mut)}
 .mz.sel{border-color:var(--gold);background:#4a3a78;transform:translateY(-.15em)}
-.mz.f,.rz.f{box-shadow:0 0 0 .2em var(--acc)}
+.mz.sel::after{content:'✔';position:absolute;top:.1em;right:.3em;color:var(--gold);font-weight:900}
+.mz.f,.rz.f{position:relative;z-index:1;transform:scale(1.05);box-shadow:0 0 0 .22em #fff,0 0 1.1em .3em var(--acc)}
+#tipp{font-size:.8em;color:var(--mut);text-align:center;min-height:1.2em}
 #auslage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em}
 .rz{background:var(--card);border-radius:.8em;padding:.35em .5em;border:.18em solid transparent;cursor:pointer;display:flex;flex-direction:column;gap:.1em;min-width:0}
 .rz .t{display:flex;justify-content:space-between;gap:.4em;font-weight:800}
@@ -595,7 +597,7 @@ html,body{height:100%;background:var(--bg);color:#fff;font:clamp(14px,2.3vmin,26
 #tasten{display:flex;gap:.6em;flex-wrap:wrap;justify-content:center;align-items:center;min-height:2.4em}
 button.b,#nm{font:inherit;font-weight:800;border-radius:.8em;border:.18em solid transparent;padding:.4em 1em}
 button.b{background:var(--gold);color:var(--ink);cursor:pointer;box-shadow:0 .2em 0 #0a0518}
-button.b.f,#nm.f{outline:none;border-color:var(--acc);box-shadow:0 0 0 .2em var(--acc)}
+button.b.f,#nm.f{outline:none;border-color:#fff;transform:scale(1.06);box-shadow:0 0 0 .22em #fff,0 0 1.1em .3em var(--acc)}
 button.b:disabled{opacity:.4}
 #nm{background:#fff;color:var(--ink);width:10em;border-color:#7d8db0}
 #ueber{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.5em;background:rgba(14,9,26,.95);padding:1em;text-align:center;overflow:auto;z-index:3}
@@ -628,6 +630,7 @@ button.b:disabled{opacity:.4}
 <div id="haupt"><section id="links"><h3>Zutaten-Markt</h3><div id="markt"></div></section><section id="rechts"><h3>Rezepte</h3><div id="auslage"></div></section></div>
 <div id="msg"></div>
 <div id="log"></div>
+<div id="tipp"></div>
 <div id="tasten"></div>
 </div>
 <div id="ueber"></div>
@@ -636,6 +639,7 @@ button.b:disabled{opacity:.4}
 <script>
 "use strict";
 const $=(s)=>document.querySelector(s);
+let taste=false,lobbyInit=false;
 let me=null,st=null,sel=[],cur={a:0,c:0},mod=null,mi=0,busy=false,toastT=0,sigs={},selKey='',zuletztZug=-1;
 try{me=JSON.parse(sessionStorage.getItem('alchemie.me')||'null')}catch(e){}
 async function post(p,b){try{const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return await r.json()}catch(e){return {error:'netz'}}}
@@ -672,10 +676,10 @@ function buttons(){
       l.push({t:'Aussetzen',a:aussetzen})}
     l.push({t:'Pause',a:()=>modal('menu')});return l}
   return [{t:'Pause',a:()=>modal('menu')}]}
-async function join(){if(busy)return;busy=true;const name=($('#nm')&&$('#nm').value||'').trim().slice(0,16)||'Alchemist';try{localStorage.setItem('alchemie.name',name)}catch(e){}
+async function join(){if(busy)return;busy=true;const name=($('#nm')&&$('#nm').value||'').trim().slice(0,16)||'Alchemist '+(10+Math.floor(Math.random()*90));try{localStorage.setItem('alchemie.name',name)}catch(e){}
   const r=await post('beitreten',{name});busy=false;if(r.error){toast(r.error,4200);return}me=r;try{sessionStorage.setItem('alchemie.me',JSON.stringify(r))}catch(e){}cur={a:2,c:0};poll(true)}
 async function leave(){if(me)await post('verlassen',auth());forget()}
-function forget(){me=null;sel=[];sigs={};try{sessionStorage.removeItem('alchemie.me')}catch(e){}cur={a:2,c:0};draw()}
+function forget(){me=null;lobbyInit=false;sel=[];sigs={};try{sessionStorage.removeItem('alchemie.me')}catch(e){}cur={a:2,c:0};draw()}
 async function start(){const r=await post('start',auth());if(r.error==='weg')forget();else if(r.error)toast(r.error,4200);else poll(true)}
 async function computer(){const r=await post('computer',auth());if(r.error&&r.error!=='weg')toast(r.error,3500);poll(true)}
 async function aktion(name,body,ton1){
@@ -710,6 +714,24 @@ function modDraw(){
   l.forEach((x,i)=>{const b=document.createElement('button');b.className='b'+(i===mi?' f':'');b.textContent=x.t;b.onclick=()=>{mi=i;x.a()};wrap.appendChild(b)});
   h.appendChild(wrap)}
 async function closeGame(){if(me)await post('verlassen',auth());try{if(window.parent!==window){window.parent.history.back();return}}catch(e){}if(history.length>1)history.back();else location.href='/ui/'}
+function navPos(dx,dy){
+  const L=[];
+  if(items(0).length)document.querySelectorAll('#markt [data-m]').forEach(e=>L.push({a:0,c:+e.dataset.m,e}));
+  if(items(1).length)document.querySelectorAll('#auslage [data-r]').forEach(e=>L.push({a:1,c:+e.dataset.r,e}));
+  document.querySelectorAll('#tasten [data-i]').forEach(e=>L.push({a:2,c:+e.dataset.i,e}));
+  if(!L.length)return;
+  const m0=L.find(x=>x.a===cur.a&&x.c===cur.c);
+  if(!m0){cur={a:L[0].a,c:L[0].c};sigs.markt=sigs.ausl=sigs.tasten=null;draw();return}
+  const r0=m0.e.getBoundingClientRect(),cx=r0.left+r0.width/2,cy=r0.top+r0.height/2;
+  let best=null,bs=1e9;
+  for(const x of L){
+    if(x===m0)continue;
+    const r=x.e.getBoundingClientRect(),ox=r.left+r.width/2-cx,oy=r.top+r.height/2-cy;
+    const p=dx?ox*dx:oy*dy,q=dx?Math.abs(oy):Math.abs(ox);
+    if(p<6)continue;
+    const sc=p+q*2.2;
+    if(sc<bs){bs=sc;best=x}}
+  if(best){cur={a:best.a,c:best.c};sigs.markt=sigs.ausl=sigs.tasten=null;draw()}}
 function move(da,dc){
   if(da){let a=cur.a;for(let k=0;k<3;k++){a+=da;if(a<0||a>2){a=cur.a;break}if(items(a).length)break}cur.a=a}
   const n=items(cur.a).length;
@@ -727,10 +749,13 @@ function toggleMarkt(i){
   if(!meinZug())return;
   const k=sel.indexOf(i);
   if(k>=0)sel.splice(k,1);else{if(sel.length>=2)sel.shift();sel.push(i)}
+  if(taste&&sel.length===2&&!gleich()){const bl=buttons();if(bl.length&&bl[0].t.indexOf('Sammeln')===0)cur={a:2,c:0}}
   sigs.markt=sigs.tasten=null;draw()}
 const EMB=window.parent!==window;
 window.msBack=function(){if(mod){if(me)post('verlassen',auth());return false}modal('menu');return true};
+document.addEventListener('pointerdown',()=>{taste=false},true);
 document.addEventListener('keydown',e=>{
+  taste=true;
   const k=e.key,back=k==='Escape'||k==='Backspace'||k==='GoBack'||k==='BrowserBack'||e.keyCode===4;
   if(EMB&&back&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){e.preventDefault();if(!window.msBack())window.msClose();return}
   const inp=document.activeElement&&document.activeElement.tagName==='INPUT';
@@ -748,8 +773,8 @@ document.addEventListener('keydown',e=>{
     else if(k==='Enter'||k==='Select'||k===' '){e.preventDefault();const b=ueberBtns()[Math.min(cur.c,ueberBtns().length-1)];if(b&&b.input)$('#nm').focus();else if(b)b.a()}
     else if(back){e.preventDefault();modal('menu')}
     return}
-  if(k==='ArrowUp'){e.preventDefault();vertikal(-1)}else if(k==='ArrowDown'){e.preventDefault();vertikal(1)}
-  else if(k==='ArrowLeft'){e.preventDefault();move(0,-1)}else if(k==='ArrowRight'){e.preventDefault();move(0,1)}
+  if(k==='ArrowUp'){e.preventDefault();navPos(0,-1)}else if(k==='ArrowDown'){e.preventDefault();navPos(0,1)}
+  else if(k==='ArrowLeft'){e.preventDefault();navPos(-1,0)}else if(k==='ArrowRight'){e.preventDefault();navPos(1,0)}
   else if(k==='Enter'||k==='Select'||k===' '){e.preventDefault();act()}
   else if(back){e.preventDefault();modal('menu')}});
 $('#markt').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;if(!meinZug()){toast(me?'Du bist nicht am Zug.':'Du schaust nur zu.',1800);return}cur={a:0,c:+t.dataset.m};toggleMarkt(+t.dataset.m)});
@@ -807,14 +832,18 @@ function draw(){
   if(s==='laeuft')info='Runde '+st.zug_runde+' · Ziel '+st.ziel_punkte+' ★';else if(s==='ende')info='Duell vorbei';else if(s==='start')info='Gleich geht es los';else info=me?(st.spieler.length<2?'Warte auf Mitspieler …':'Alles bereit'):'Zuschauer';
   $('#info').textContent=info;
   const b=$('#banner');b.style.display=st.schluss&&s==='laeuft'?'block':'none';if(st.schluss)b.textContent='🏁 Letzte Runde! Das Ziel ist erreicht – alle spielen noch zu Ende.';
-  const nav=items(cur.a);if(!nav.length&&cur.a<2){cur.a=2;cur.c=0}
-  cur.c=Math.max(0,Math.min(cur.c,Math.max(0,items(cur.a).length-1)));
+  if(!me&&!lobbyInit&&st.platz>0&&st.status==='wartet'){cur={a:2,c:1};lobbyInit=true}
+  if(ueberHtml()){cur.a=2;cur.c=Math.max(0,Math.min(cur.c,Math.max(0,ueberBtns().length-1)))}
+  else{
+    const nav=items(cur.a);if(!nav.length&&cur.a<2){cur.a=2;cur.c=0}
+    cur.c=Math.max(0,Math.min(cur.c,Math.max(0,items(cur.a).length-1)))}
   const g=(k,v,f)=>{if(sigs[k]!==v){sigs[k]=v;f()}};
   const eigen=ichSp();
   g('sp',JSON.stringify([st.spieler,me&&me.pid]),()=>{$('#spieler').innerHTML=spielerHtml()});
   g('markt',JSON.stringify([st.markt,sel,cur.a===0?cur.c:-1,meinZug()]),()=>{$('#markt').innerHTML=marktHtml()});
   g('ausl',JSON.stringify([st.auslage,eigen&&eigen.hand,cur.a===1?cur.c:-1,meinZug()]),()=>{$('#auslage').innerHTML=auslageHtml()});
   $('#msg').innerHTML=msgText();
+  $('#tipp').textContent=taste&&meinZug()&&!mod?(cur.a===0?'◀ ▶ ▲ ▼ wählen · OK = Zutat nehmen (bis zu 2 verschiedene)':cur.a===1?'OK = Rezept brauen · ▲ ▼ zurück':'OK = Knopf drücken · ▲ zurück zu Zutaten und Rezepten'):'';
   $('#log').textContent=st.log.length?st.log[st.log.length-1]:'';
   const ub=ueberBtns();const uh=ueberHtml();
   const bl=buttons();

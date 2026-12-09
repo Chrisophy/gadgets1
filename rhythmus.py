@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Rhythmus-Rock
 # IT('s) Possible 
-# 2026.12.09
+# 2026.12.10
 import random
 import threading
 import time
@@ -371,10 +371,10 @@ const $=(s)=>document.querySelector(s);
 const FARBE=['#2f7de1','#f08a24','#2fa84f','#f5c518'],FORM=['●','■','▲','◆'];
 const TASTEN={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,'1':0,'2':1,'3':2,'4':3,a:0,s:1,d:2,f:3};
 const CID=Math.random().toString(36).slice(2,12);
-let me=null,st=null,fi=0,btnSig='',lastKey='',menuOpen=false,mi=0,busy=false,toastT=0,musikPref=null,versatz=0,off=0,samples=[];
+let me=null,st=null,fi=0,btnSig='',lastKey='',menuOpen=false,mi=0,busy=false,toastT=0,musikPref=true,versatz=0,off=0,samples=[];
 let bau=null,bauKey='',chart=[],ni=0,ps=null,fx=[],lastU=0,ac=null,master=null,noise=null,ai=0,audioTimer=null,musikAn=false,beendetGesendet=false,testAuto=null,flash=[0,0,0,0];
 try{me=JSON.parse(sessionStorage.getItem('rhythmus.me')||'null')}catch(e){}
-try{const v=localStorage.getItem('rhythmus.musik');musikPref=v===null?null:v==='1';versatz=+(localStorage.getItem('rhythmus.versatz')||0)||0}catch(e){}
+try{const v=localStorage.getItem('rhythmus.musik');musikPref=v===null?true:v==='1';versatz=+(localStorage.getItem('rhythmus.versatz')||0)||0}catch(e){}
 async function post(p,b){try{const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return await r.json()}catch(e){return {error:'netz'}}}
 function auth(x){return Object.assign({pid:me&&me.pid,token:me&&me.token},x||{})}
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>{e.style.display='none'},ms||2600)}
@@ -424,7 +424,7 @@ function liedDaten(){return st&&st.lieder.find(x=>x.id===st.lied)||null}
 function baueWennNoetig(){
   const L=liedDaten();if(!L||!st||!['start','laeuft','ende'].includes(st.status))return;
   const key=L.id+'|'+st.stufe+'|'+st.t0;if(key===bauKey)return;bauKey=key;
-  bau=bauen(L,st.stufe);chart=bau.notes;ni=0;fx=[];ps={punkte:0,combo:0,maxcombo:0,perfekt:0,gut:0,ok:0,daneben:0,urteil:''};beendetGesendet=false;ai=0;stopAudio();musikAn=musikPref===null?(!me||st.zuschauer===0):musikPref;if(musikAn&&st.status!=='ende')startAudio()}
+  bau=bauen(L,st.stufe);chart=bau.notes;ni=0;fx=[];ps={punkte:0,combo:0,maxcombo:0,perfekt:0,gut:0,ok:0,daneben:0,urteil:''};beendetGesendet=false;ai=0;stopAudio();musikAn=musikPref;if(musikAn&&st.status!=='ende')startAudio()}
 function entsperren(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.7;master.connect(ac.destination);const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);let x=12345;for(let i=0;i<d.length;i++){x=(x*1664525+1013904223)>>>0;d[i]=(x/4294967296)*2-1}noise=b;if(musikAn&&st&&(st.status==='start'||st.status==='laeuft')&&!audioTimer)startAudio()}if(ac.state==='suspended')ac.resume()}catch(e){}}
 function frq(m){return 440*Math.pow(2,(m-69)/12)}
 function ton(f,w,d,typ,v,fl){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.value=f;let out=o;if(fl){const bq=ac.createBiquadFilter();bq.type='lowpass';bq.frequency.value=fl;o.connect(bq);out=bq}out.connect(g);g.connect(master);g.gain.setValueAtTime(0.0001,w);g.gain.exponentialRampToValueAtTime(v,w+.01);g.gain.exponentialRampToValueAtTime(0.0001,w+d);o.start(w);o.stop(w+d+.05)}
@@ -474,9 +474,9 @@ function forget(){me=null;btnSig='';try{sessionStorage.removeItem('rhythmus.me')
 async function start(){entsperren();const r=await post('start',auth());if(r.error==='weg')forget();else poll(true)}
 async function zurueck(){const r=await post('zurueck',auth());if(r.error==='weg')forget();else poll(true)}
 function setMenu(v){menuOpen=v;mi=0;$('#menu').style.display=v?'grid':'none';if(v)menuDraw()}
-function musikText(){return musikPref===null?'Musik hier: automatisch':(musikPref?'Musik hier: an':'Musik hier: aus')}
+function musikText(){return musikPref?'Musik: an':'Musik: aus'}
 function menuItems(){return [{t:'Weiterspielen',a:()=>setMenu(false)},{t:musikText(),l:()=>musikSet(-1),r:()=>musikSet(1),a:()=>musikSet(1)},{t:'Tipp-Versatz: '+(versatz>0?'+':'')+versatz+' ms',l:()=>vSet(-10),r:()=>vSet(10)},{t:'Platz verlassen',a:()=>{setMenu(false);leave()},show:!!me},{t:'Beenden',a:closeGame}].filter(x=>x.show!==false)}
-function musikSet(d){const o=[null,true,false];let i=o.indexOf(musikPref);i=(i+d+3)%3;musikPref=o[i];try{if(musikPref===null)localStorage.removeItem('rhythmus.musik');else localStorage.setItem('rhythmus.musik',musikPref?'1':'0')}catch(e){}bauKey='';entsperren();baueWennNoetig();menuDraw()}
+function musikSet(d){musikPref=!musikPref;try{localStorage.setItem('rhythmus.musik',musikPref?'1':'0')}catch(e){}bauKey='';entsperren();baueWennNoetig();menuDraw()}
 function vSet(d){versatz=Math.max(-300,Math.min(300,versatz+d));try{localStorage.setItem('rhythmus.versatz',String(versatz))}catch(e){}menuDraw()}
 function menuDraw(){const l=menuItems();mi=Math.min(mi,l.length-1);const h=$('#menubtn');h.innerHTML='';l.forEach((x,i)=>{const b=document.createElement('div');b.className='z'+(i===mi?' f':'');b.textContent=x.t;b.onclick=()=>{mi=i;(x.a||x.r||(()=>{}))()};h.appendChild(b)})}
 async function closeGame(){if(me)await post('verlassen',auth());try{if(window.parent!==window){window.parent.history.back();return}}catch(e){}if(history.length>1)history.back();else location.href='/ui/'}
